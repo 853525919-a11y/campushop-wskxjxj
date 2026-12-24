@@ -1,64 +1,28 @@
 package campusshop;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class PriceCalculatorTest {
 
-    @Test
-    void applyDiscount_totalIs0_returns0() {
-        PriceCalculator calc = new PriceCalculator();
+    private final PriceCalculator calc = new PriceCalculator();
 
-        BigDecimal result = calc.applyDiscount(new BigDecimal("0"));
+    @ParameterizedTest(name = "原价 {0} 元，期望 {1} 元")
+    @CsvSource({
+            "0.00, 0.00",
+            "50.00, 50.00",
+            "99.99, 99.99",
+            "100.00, 90.00",
+            "100.01, 90.01",
+            "120.00, 110.00"
+    })
+    void applyDiscount_validTotal_returnsExpectedAmount(String total, String expected) {
+        BigDecimal result = calc.applyDiscount(new BigDecimal(total));
 
-        assertEquals(0, new BigDecimal("0").compareTo(result));
-    }
-
-    @Test
-    void applyDiscount_totalIs50_returns50() {
-        PriceCalculator calc = new PriceCalculator();
-
-        BigDecimal result = calc.applyDiscount(new BigDecimal("50"));
-
-        assertEquals(0, new BigDecimal("50").compareTo(result));
-    }
-
-    @Test
-    void applyDiscount_totalIs99_returns99() {
-        PriceCalculator calc = new PriceCalculator();
-
-        BigDecimal result = calc.applyDiscount(new BigDecimal("99"));
-
-        assertEquals(0, new BigDecimal("99").compareTo(result));
-    }
-
-    @Test
-    void applyDiscount_totalIs120_returns110() {
-        PriceCalculator calc = new PriceCalculator();
-
-        BigDecimal result = calc.applyDiscount(new BigDecimal("120"));
-
-        assertEquals(0, new BigDecimal("110").compareTo(result));
-    }
-
-    @Test
-    void applyDiscount_totalIs150_returns140() {
-        PriceCalculator calc = new PriceCalculator();
-
-        BigDecimal result = calc.applyDiscount(new BigDecimal("150"));
-
-        assertEquals(0, new BigDecimal("140").compareTo(result));
-    }
-
-    @Test
-    void applyDiscount_totalIs180_returns170() {
-        PriceCalculator calc = new PriceCalculator();
-
-        BigDecimal result = calc.applyDiscount(new BigDecimal("180"));
-
-        assertEquals(0, new BigDecimal("170").compareTo(result));
+        assertThat(result).isEqualByComparingTo(new BigDecimal(expected));
     }
 }
