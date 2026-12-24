@@ -585,12 +585,29 @@ class OrderApiTest {
                 .doesNotContain(BOB_PHONE);
     }
 
+    /**
+     * 缺陷 7：越权访问泄露他人订单信息
+     */
     @Test
     void getOrderById_otherUsersOrder_returns403Or404AndDoesNotLeakBobData() throws Exception {
-        String token = loginAs("alice", "123456");
+        String bobToken = loginAs("bob", "123456");
+        MvcResult createResult = mockMvc.perform(post("/api/orders")
+                        .header("Authorization", bearer(bobToken))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"productId":"p1","quantity":1}
+                                """))
+                .andReturn();
 
-        MvcResult result = mockMvc.perform(get("/api/orders/1002")
-                        .header("Authorization", bearer(token)))
+        assertThat(createResult.getResponse().getStatus()).isEqualTo(201);
+        JsonNode createdOrder = readJson(createResult);
+        assertThat(createdOrder.path("user").asText()).isEqualTo("bob");
+        int bobOrderId = createdOrder.path("id").asInt();
+        assertThat(bobOrderId).isPositive();
+
+        String aliceToken = loginAs("alice", "123456");
+        MvcResult result = mockMvc.perform(get("/api/orders/{id}", bobOrderId)
+                        .header("Authorization", bearer(aliceToken)))
                 .andReturn();
 
         int status = result.getResponse().getStatus();
@@ -601,9 +618,16 @@ class OrderApiTest {
                     .as("需求 4.7：查看他人订单应返回 403 或 404")
                     .isIn(403, 404);
             softly.assertThat(body)
-                    .as("不得泄露 bob 的地址和电话")
-                    .doesNotContain(BOB_ADDRESS)
+                    .as("不得泄露 bob 的地址")
+                    .doesNotContain(BOB_ADDRESS);
+            softly.assertThat(body)
+                    .as("不得泄露 bob 的电话")
                     .doesNotContain(BOB_PHONE);
+            softly.assertThat(body)
+                    .as("不得泄露 bob 的订单明细")
+                    .doesNotContain("\"items\"")
+                    .doesNotContain("\"productId\":\"p1\"")
+                    .doesNotContain("笔记本");
         });
     }
 

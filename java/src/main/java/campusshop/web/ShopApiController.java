@@ -58,6 +58,9 @@ public class ShopApiController {
     @Operation(summary = "登录，返回 Token")
     @PostMapping("/auth/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest req) {
+        if (req == null || req.username() == null || req.username().isBlank()
+                || req.password() == null || req.password().isBlank())
+            return ResponseEntity.badRequest().body(new ErrorResponse("用户名或密码不能为空"));
         String token = auth.login(req.username(), req.password());
         if (token == null)
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ErrorResponse("用户名或密码错误"));
@@ -113,7 +116,9 @@ public class ShopApiController {
                                          @RequestHeader(value = "Authorization", required = false) String authorization) {
         User user = currentUser(authorization);
         if (user == null) return unauthorized();
-        if (req.quantity() == 0 || req.quantity() > MAX_QUANTITY)
+        if (req == null || req.productId() == null || req.productId().isBlank())
+            return ResponseEntity.badRequest().body(new ErrorResponse("商品 ID 不能为空"));
+        if (req.quantity() < 1 || req.quantity() > MAX_QUANTITY)
             return ResponseEntity.badRequest().body(new ErrorResponse("数量必须在 1 到 " + MAX_QUANTITY + " 之间"));
         Product product = store.findProduct(req.productId());
         if (product == null)
@@ -146,9 +151,10 @@ public class ShopApiController {
     @GetMapping("/orders/{id}")
     public ResponseEntity<?> order(@PathVariable int id,
                                    @RequestHeader(value = "Authorization", required = false) String authorization) {
-        if (currentUser(authorization) == null) return unauthorized();
+        User user = currentUser(authorization);
+        if (user == null) return unauthorized();
         OrderRecord order = store.findOrder(id);
-        if (order == null)
+        if (order == null || !order.user().equals(user.username()))
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErrorResponse("订单不存在"));
         return ResponseEntity.ok(OrderDto.of(order));
     }
