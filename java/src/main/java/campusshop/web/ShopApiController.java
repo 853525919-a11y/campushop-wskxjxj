@@ -42,6 +42,7 @@ import java.util.List;
 public class ShopApiController {
 
     public static final int MAX_QUANTITY = 99;
+    private static final String BEARER_PREFIX = "Bearer ";
 
     private final ShopStore store;
     private final AuthService auth;
@@ -165,9 +166,18 @@ public class ShopApiController {
 
     /** 从请求头 Authorization: Bearer &lt;token&gt; 中取出当前用户。 */
     private User currentUser(String authorization) {
-        if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7))
+        String token = extractBearerToken(authorization);
+        if (token == null)
             return null;
-        String name = auth.validate(authorization.substring(7).trim());
+        String name = auth.validate(token);
         return name == null ? null : auth.findUser(name);
+    }
+
+    private static String extractBearerToken(String authorization) {
+        int prefixLength = BEARER_PREFIX.length();
+        if (authorization == null
+                || !authorization.regionMatches(true, 0, BEARER_PREFIX, 0, prefixLength))
+            return null;
+        return authorization.substring(prefixLength).trim();
     }
 }

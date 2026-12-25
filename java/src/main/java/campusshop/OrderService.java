@@ -31,11 +31,16 @@ public class OrderService {
         }
 
         String orderId = String.valueOf(NEXT_ORDER_ID.incrementAndGet());
+        notifyOrderSuccess(o, orderId);
+        return new OrderResult(OrderStatus.SUCCESS, orderId, "下单成功");
+    }
+
+    private void notifyOrderSuccess(Order order, String orderId) {
         try {
-            notify.send(new Notification(o.userId(), "订单 " + orderId + " 下单成功，金额 " + o.total() + " 元"));
+            notify.send(new Notification(order.userId(),
+                    "订单 " + orderId + " 下单成功，金额 " + order.total() + " 元"));
         } catch (RuntimeException ex) {
             System.err.println("通知发送失败（订单 " + orderId + "）：" + ex.getMessage());
         }
-        return new OrderResult(OrderStatus.SUCCESS, orderId, "下单成功");
     }
 }
