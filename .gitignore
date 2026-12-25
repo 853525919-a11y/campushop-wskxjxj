@@ -17,3 +17,11 @@ target/
 *.iml
 .DS_Store
 java-test-and-coverage-reports/
+# aieval 评估工具
+.opencode/
+.claude/
+.qoder/
+.trae/
+.zcode/
+.aieval/
+AIEVAL-README.md
