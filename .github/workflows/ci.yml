@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-api-tests:
+    name: Unit and API tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # java/pom.xml 与 README 要求 JDK 21（maven.compiler.release=21），JDK 17 无法编译
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: java/pom.xml
+
+      - name: Run unit and API tests with JaCoCo
+        working-directory: java
+        run: mvn -B clean verify
+
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-test-and-coverage-reports
+          path: |
+            java/target/surefire-reports/
+            java/target/site/jacoco/
+            java/target/jacoco.exec
+          if-no-files-found: warn
+          retention-days: 7
+
+  e2e-tests:
+    name: Playwright E2E tests
+    needs: unit-and-api-tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            java/pom.xml
+            e2e/pom.xml
+
+      - name: Start Spring Boot application
+        working-directory: java
+        run: |
+          nohup mvn -B spring-boot:run > ../spring-boot.log 2>&1 &
+
+      - name: Wait for application readiness
+        run: |
+          for i in $(seq 1 90); do
+            if curl --fail --silent --show-error http://localhost:8080/ > /dev/null; then
+              echo "CampusShop is ready on port 8080"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "CampusShop failed to become ready on port 8080"
+          cat spring-boot.log
+          exit 1
+
+      - name: Install Playwright Chromium
+        working-directory: e2e
+        run: mvn -B exec:java -Dexec.args="install chromium"
+
+      - name: Run Playwright E2E tests
+        working-directory: e2e
+        run: mvn -B test
+
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            e2e/test-results/
+            e2e/playwright-report/
+            e2e/traces/
+            e2e/target/surefire-reports/
+            spring-boot.log
+          if-no-files-found: ignore
+          retention-days: 7
