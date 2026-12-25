@@ -10,3 +10,9 @@ playwright-report/
 *.user
 java/target/
 .claude/settings.local.json
+target/
+*.class
+*.log
+.vscode/
+*.iml
+.DS_Store
