@@ -16,3 +16,4 @@ target/
 .vscode/
 *.iml
 .DS_Store
+java-test-and-coverage-reports/
